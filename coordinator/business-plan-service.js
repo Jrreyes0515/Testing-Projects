@@ -1,0 +1,7 @@
+import{mapByTemplateDefinition,hydrateSubmission}from'./field-mapper.js';
+export class BusinessPlanService{
+ constructor(repo){this.repo=repo}
+ async open({seasonNo,goccCode,templateCode,user}){if(user.goccCode!==goccCode)throw Object.assign(new Error('Cross-GOCC access forbidden'),{status:403});const applicable=await this.repo.getApplicableTemplate({seasonNo,goccCode,templateCode});if(!applicable)throw Object.assign(new Error('No applicable Business Plan template assignment'),{status:404});const definition=await this.repo.getTemplateDefinition(applicable.templateNo);const submission=applicable.submissionNo?{NO:applicable.submissionNo}:await this.repo.getOrCreateDraftSubmission({seasonNo,templateNo:applicable.templateNo,goccCode,userNo:user.userNo,userEmail:user.email});const rows=await this.repo.getSubmissionData(submission.NO);return{template:applicable,submission,sections:definition,data:hydrateSubmission(rows)}}
+ async save({submission,definition,payload,user,request}){const fields=mapByTemplateDefinition(payload,definition);return this.repo.saveFields({submission,user,fieldValues:fields,action:'UPDATE',ipAddress:request.ip,userAgent:request.userAgent})}
+ async submit({submissionNo,user,remarks,request}){if(!user.permissions.includes('BP_SUBMIT'))throw Object.assign(new Error('BP_SUBMIT permission required'),{status:403});return this.repo.submit({submissionNo,user,remarks,ipAddress:request.ip,userAgent:request.userAgent})}
+}
